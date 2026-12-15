@@ -55,6 +55,7 @@ export default class Contentpass implements ContentpassInterface {
   private readonly config: ContentpassConfig;
   private readonly samplingRate: number;
   private _instanceId: string;
+  private impressionCount = 0;
 
   get instanceId(): string {
     return this._instanceId;
@@ -217,13 +218,21 @@ export default class Contentpass implements ContentpassInterface {
     await this.initialiseAuthState();
   };
 
+  // Works like `cp('impression')` of the web SDK in SPA mode: the `sdk`/`load`
+  // of the SDK start already counts the first content view, so the first call
+  // counts only the paid impression. Every later call is a further content
+  // view, with a new instance and an `sdk`/`reload` event.
   public countImpression = async () => {
-    // Generate a new impression id to be used per impression
-    // This mimics the behaviour of the web SDK when in SPA mode
-    this._instanceId = uuid.v4();
+    this.impressionCount += 1;
+    const isFurtherContentView = this.impressionCount > 1;
+
+    if (isFurtherContentView) {
+      this._instanceId = uuid.v4();
+    }
+
     await Promise.all([
       this.countPaidImpressionWhenUserHasValidSub(),
-      this.countSampledImpression(),
+      isFurtherContentView ? this.event('sdk', 'reload') : undefined,
     ]);
   };
 
@@ -243,10 +252,6 @@ export default class Contentpass implements ContentpassInterface {
     } catch (err: any) {
       reportError(err, { msg: 'Failed to count paid impression' });
     }
-  };
-
-  private countSampledImpression = async () => {
-    this.event('tcf-sampled', 'load');
   };
 
   private initialiseAuthState = async () => {

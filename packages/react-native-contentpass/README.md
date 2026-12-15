@@ -104,7 +104,9 @@ Initiates the OAuth 2.0 authentication flow via a modal interface. Validates the
 
 #### `countImpression()`
 
-Tracks an impression for the current user. Call this whenever a user views a piece of content. Applies to both authenticated and unauthenticated users (subject to `samplingRate` for unauthenticated users).
+Tracks an impression for the current user. Call this whenever a user views a piece of content, also for the first content view after the app starts. Applies to both authenticated and unauthenticated users (subject to `samplingRate` for unauthenticated users).
+
+The SDK start already counts the first content view, so the first call counts only the paid impression of a user with a valid subscription. Every later call starts a new impression and also sends a sampled `sdk`/`reload` event.
 
 #### `registerObserver(observer)`
 

@@ -357,8 +357,8 @@ export default function ContentpassConsentGate({
 
   // The layer is triggered to display whenever it becomes visible, matching
   // the point the web SDK fires `wall`/`show`: right before mounting the
-  // funnel UI, not once it has actually rendered (see `wall`/`rendered`,
-  // fired natively from ContentpassLayer on `FIRST_LAYER_READY`).
+  // funnel UI, not once it has actually rendered (the first layer sends
+  // `wall`/`rendered` itself).
   useEffect(() => {
     if (isVisible) {
       sdk.event('wall', 'show');

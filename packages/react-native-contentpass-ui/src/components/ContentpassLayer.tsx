@@ -86,13 +86,13 @@ const GO_TO_ANALYTICS_PAGES = new Set(['login', 'signup', 'faq']);
 // frontend/sdk/src/services/renderFunnel/renderFunnel.js and
 // sendUserToFunnel.ts in contentpass/contentpass). This mirrors that mapping
 // so the React Native layer reaches the same analytics.
+// FIRST_LAYER_READY maps to no event: the first layer sends `wall`/`rendered`
+// itself, as a SEND_EVENT message, and the web SDK sends nothing for it either.
 export function deriveBridgeAnalyticsEvent(
   action: string,
   payload: any
 ): BridgeAnalyticsEvent | null {
   switch (action) {
-    case 'FIRST_LAYER_READY':
-      return { eventCategory: 'wall', eventAction: 'rendered' };
     case 'ACCEPT_ALL':
       return { eventCategory: 'wall', eventAction: 'accept' };
     case 'SHOW_CMP_TOOL':

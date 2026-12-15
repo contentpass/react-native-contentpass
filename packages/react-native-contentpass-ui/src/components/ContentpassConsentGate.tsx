@@ -151,11 +151,14 @@ export default function ContentpassConsentGate({
       showSecondLayer: async (view: 'vendor' | 'purpose') => {
         setIsShowingSecondLayer(true);
         try {
-          await withTimeout(
+          const result = await withTimeout(
             cmpAdapter.showSecondLayer(view),
             'Timed out while showing the CMP second layer',
             secondLayerTimeoutMs
           );
+          if (result === 'reject-all') {
+            sdk.event('wall', 'reject-all');
+          }
           if (await cmpAdapter.hasFullConsent()) {
             sdk.event('wall', 'accept', 'cmp');
           }

@@ -9,7 +9,7 @@ import type {
 import { ContentpassStateType } from './types/ContentpassState';
 
 import type { ContentpassConfig } from './types/ContentpassConfig';
-import type { CmpAdapter } from './types/CmpAdapter';
+import type { CmpAdapter, SecondLayerResult } from './types/CmpAdapter';
 
 const FOOBAR = 123;
 
@@ -35,4 +35,5 @@ export type {
   ContentpassConfig,
   CmpAdapter,
   ContentpassObserver,
+  SecondLayerResult,
 };

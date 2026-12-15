@@ -1,5 +1,17 @@
 # @contentpass/react-native-contentpass-ui
 
+## 0.12.0
+
+### Minor Changes
+
+- [#83](https://github.com/contentpass/react-native-contentpass/pull/83) [`c8ad499`](https://github.com/contentpass/react-native-contentpass/commit/c8ad499623b0a717449d96ac7733a34e0751cdc2) Thanks [@0x7f](https://github.com/0x7f)! - Fix a reject in the second layer sending no event. `CmpAdapter.showSecondLayer()` can now resolve with how the user left it. The OneTrust adapter maps its closing events, and the consent gate sends `wall`/`reject-all`. Adapters without a result keep working.
+
+### Patch Changes
+
+- [#83](https://github.com/contentpass/react-native-contentpass/pull/83) [`5a85151`](https://github.com/contentpass/react-native-contentpass/commit/5a8515100894e2ee74246add37e93f3115383d82) Thanks [@0x7f](https://github.com/0x7f)! - Fix `wall`/`rendered` being sent twice per layer. The first layer already sends it, so the UI no longer sends a second one on `FIRST_LAYER_READY`.
+
+- [#83](https://github.com/contentpass/react-native-contentpass/pull/83) [`e97e202`](https://github.com/contentpass/react-native-contentpass/commit/e97e202c6c5f0df8ad13d81780ff1c2e13322ac3) Thanks [@0x7f](https://github.com/0x7f)! - Fix the UI package failing to bundle from npm. It imported `../../package.json`, which the published package does not contain.
+
 ## 0.11.0
 
 ### Minor Changes

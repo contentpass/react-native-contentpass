@@ -18,6 +18,7 @@ export { FOOBAR };
 import {
   type default as Contentpass,
   type ContentpassObserver,
+  type EventOptions,
 } from './Contentpass';
 
 import { ContentpassSdkProvider } from './sdkContext/ContentpassSdkProvider';
@@ -35,5 +36,6 @@ export type {
   ContentpassConfig,
   CmpAdapter,
   ContentpassObserver,
+  EventOptions,
   SecondLayerResult,
 };

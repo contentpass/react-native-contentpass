@@ -27,11 +27,21 @@ import {
 } from './sentryIntegration';
 import sendStats from './countImpressionUtils/sendStats';
 import sendPageViewEvent from './countImpressionUtils/sendPageViewEvent';
+import {
+  formatSdkVersion,
+  getViewportSize,
+  getVisibilityState,
+} from './countImpressionUtils/appEventFields';
 import logger, { enableLogger } from './logger';
 
 const DEFAULT_SAMPLING_RATE = 0.05;
 
 export type ContentpassObserver = (state: ContentpassState) => void;
+
+export type EventOptions = {
+  // Set by the Contentpass UI package, so its events carry its version too
+  uiVersion?: string;
+};
 
 interface ContentpassInterface {
   authenticate: (route?: 'login' | 'signup') => Promise<void>;
@@ -41,7 +51,8 @@ interface ContentpassInterface {
     eventCategory: string,
     eventAction: string,
     eventLabel?: string,
-    samplingRate?: number
+    samplingRate?: number,
+    options?: EventOptions
   ) => Promise<void>;
   logout: () => Promise<void>;
   registerObserver: (observer: ContentpassObserver) => void;
@@ -139,7 +150,8 @@ export default class Contentpass implements ContentpassInterface {
     eventCategory: string,
     eventAction: string,
     eventLabel?: string,
-    samplingRate?: number
+    samplingRate?: number,
+    options?: EventOptions
   ) => {
     const generatedSample = Math.random();
     const activeSamplingRate = samplingRate ?? this.samplingRate;
@@ -163,6 +175,9 @@ export default class Contentpass implements ContentpassInterface {
       cpabid: this._instanceId,
       cppid: publicId,
       cpsr: activeSamplingRate,
+      cpv: formatSdkVersion(options?.uiVersion),
+      vp: getViewportSize(),
+      cpdvs: getVisibilityState(),
     };
 
     try {

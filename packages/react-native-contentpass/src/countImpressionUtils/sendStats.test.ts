@@ -8,6 +8,9 @@ describe('sendStats', () => {
     cpabid: 'cpabid123',
     cppid: 'cppid456',
     cpsr: 1,
+    cpv: 'rn0.10.0',
+    vp: '390x844',
+    cpdvs: true,
   };
 
   afterEach(() => {

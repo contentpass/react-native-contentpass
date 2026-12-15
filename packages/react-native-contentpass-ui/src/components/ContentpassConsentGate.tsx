@@ -31,6 +31,7 @@ import {
   shouldRecoverFromErrorOnAppState,
 } from './ContentpassConsentGateRecovery';
 import { SDK_VERSION } from './sdkVersion';
+import { VERSION } from '../version';
 
 type ContentpassConsentGateProps = {
   children: React.ReactNode;
@@ -62,6 +63,14 @@ export default function ContentpassConsentGate({
     layerReadyTimeoutMs,
   } = timeouts;
   const sdk = useContentpassSdk();
+  // Events of the gate and its layer carry the UI version next to the SDK one
+  const sendUiEvent = useCallback(
+    (eventCategory: string, eventAction: string, eventLabel?: string) =>
+      sdk.event(eventCategory, eventAction, eventLabel, undefined, {
+        uiVersion: VERSION,
+      }),
+    [sdk]
+  );
   const [cmpReady, setCmpReady] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [cpAuthState, setCpAuthState] = useState<ContentpassState | null>(null);
@@ -157,10 +166,10 @@ export default function ContentpassConsentGate({
             secondLayerTimeoutMs
           );
           if (result === 'reject-all') {
-            sdk.event('wall', 'reject-all');
+            sendUiEvent('wall', 'reject-all');
           }
           if (await cmpAdapter.hasFullConsent()) {
-            sdk.event('wall', 'accept', 'cmp');
+            sendUiEvent('wall', 'accept', 'cmp');
           }
         } catch (error) {
           failOpen('Failed to show second layer in CMP', error);
@@ -173,10 +182,17 @@ export default function ContentpassConsentGate({
         eventAction: string,
         eventLabel?: string
       ) => {
-        sdk.event(eventCategory, eventAction, eventLabel);
+        sendUiEvent(eventCategory, eventAction, eventLabel);
       },
     } as ContentpassLayerEvents;
-  }, [sdk, cmpAdapter, failOpen, authenticateTimeoutMs, secondLayerTimeoutMs]);
+  }, [
+    sdk,
+    sendUiEvent,
+    cmpAdapter,
+    failOpen,
+    authenticateTimeoutMs,
+    secondLayerTimeoutMs,
+  ]);
 
   // Wait for the CMP to be ready
   useEffect(() => {
@@ -364,9 +380,9 @@ export default function ContentpassConsentGate({
   // `wall`/`rendered` itself).
   useEffect(() => {
     if (isVisible) {
-      sdk.event('wall', 'show');
+      sendUiEvent('wall', 'show');
     }
-  }, [isVisible, sdk]);
+  }, [isVisible, sendUiEvent]);
 
   if (failedOpen) {
     return <>{children}</>;

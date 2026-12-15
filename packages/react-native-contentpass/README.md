@@ -124,9 +124,21 @@ Logs the user out by clearing all stored authentication tokens.
 
 When a background token refresh fails (e.g. due to network issues), the state transitions to `ERROR`. Call this method once connectivity is restored to retry token validation.
 
-#### `event(eventCategory, eventAction, eventLabel?, samplingRate?)`
+#### `event(eventCategory, eventAction, eventLabel?, samplingRate?, options?)`
 
-Sends a custom analytics event to Contentpass.
+Sends a custom analytics event to Contentpass. `options.uiVersion` is set by the Contentpass UI package for its own events.
+
+Every event the SDK sends carries these fields:
+
+| Field | Content |
+|-------|---------|
+| `ec`, `ea`, `el` | Event category, action and label |
+| `cpabid` | Id of the current impression |
+| `cppid` | Public id of the property |
+| `cpsr` | Sampling rate the event was sent with |
+| `cpv` | SDK version, for example `rn0.10.0`, or `rn0.10.0-ui0.11.0` for events of the UI package |
+| `vp` | Window size in density-independent pixels, for example `390x844` |
+| `cpdvs` | `true` while the app is in the foreground, `false` in the background. Left out in any other app state |
 
 ### State types
 

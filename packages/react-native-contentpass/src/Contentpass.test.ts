@@ -11,6 +11,8 @@ import * as SentryIntegrationModule from './sentryIntegration';
 import * as SendStatsModule from './countImpressionUtils/sendStats';
 import * as SendPageViewEventModule from './countImpressionUtils/sendPageViewEvent';
 import * as LoggerModule from './logger';
+import { AppState, Dimensions } from 'react-native';
+import { VERSION } from './version';
 
 const config: ContentpassConfig = {
   propertyId: '5803179c-5b9f-40be-9a91-e67e8ea20593',
@@ -660,6 +662,60 @@ describe('Contentpass', () => {
         state: 'UNAUTHENTICATED',
         hasValidSubscription: false,
       });
+    });
+  });
+
+  describe('event', () => {
+    const sentPayload = () => sendStatsSpy.mock.calls[0][1];
+
+    it('should send the core version as cpv', async () => {
+      await contentpass.event('sdk', 'test');
+
+      expect(sentPayload().cpv).toBe(`rn${VERSION}`);
+    });
+
+    it('should add the UI version to cpv for events of the UI package', async () => {
+      await contentpass.event('wall', 'show', undefined, undefined, {
+        uiVersion: '0.11.0',
+      });
+
+      expect(sentPayload().cpv).toBe(`rn${VERSION}-ui0.11.0`);
+    });
+
+    it('should keep cpv within the 25 characters the analytics service stores', async () => {
+      await contentpass.event('wall', 'show', undefined, undefined, {
+        uiVersion: '10.10.10',
+      });
+
+      expect(sentPayload().cpv.length).toBeLessThanOrEqual(25);
+    });
+
+    it('should send the window size as vp', async () => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 390.4, height: 844, scale: 3, fontScale: 1 });
+
+      await contentpass.event('sdk', 'test');
+
+      expect(sentPayload().vp).toBe('390x844');
+    });
+
+    it.each([
+      ['active', true],
+      ['background', false],
+      ['inactive', undefined],
+    ])('should send cpdvs %s as %s', async (appState, visibilityState) => {
+      const mockedAppState = AppState as { currentState: unknown };
+      const originalAppState = mockedAppState.currentState;
+      mockedAppState.currentState = appState;
+
+      try {
+        await contentpass.event('sdk', 'test');
+      } finally {
+        mockedAppState.currentState = originalAppState;
+      }
+
+      expect(sentPayload().cpdvs).toBe(visibilityState);
     });
   });
 

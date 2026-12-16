@@ -7,9 +7,9 @@ appId: com.contentpassOnetrustExample.onetrustExample
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
-- tapOn: 'Einwilligen & weiter'
+- tapOn: '(Einwilligen & weiter|Agree & continue)'
 - extendedWaitUntil:
     visible:
       id: 'content-deny-all-button'
@@ -20,6 +20,6 @@ appId: com.contentpassOnetrustExample.onetrustExample
     id: 'content-deny-all-button'
 - assertVisible: 'Has full consent: No'
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
 - assertVisible: 'Consent layer: shown'

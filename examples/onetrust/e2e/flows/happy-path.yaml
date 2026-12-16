@@ -9,8 +9,11 @@ appId: com.contentpassOnetrustExample.onetrustExample
 # The funnel shown here is real, hosted Contentpass content (not native
 # OneTrust banner UI — this app never calls into OneTrust's own banner, only
 # its consent-status/adapter APIs), so its labels are verified against a
-# live run rather than guessed: "Einwilligen & weiter" (not "Accept All")
-# and "Login mit Contentpass" (not "Log in").
+# live run rather than guessed: "Einwilligen & weiter" / "Agree & continue"
+# (not "Accept All") and "Login mit Contentpass" / "Login with Contentpass"
+# (not "Log in"). The layer shows German or English, depending on the
+# simulator's language and the languages the staging property offers, so the
+# selectors (regular expressions in Maestro) accept both.
 #
 # Every wait below is generous (90s) because a first CI run — fresh
 # simulator, no cached DNS/TLS state, first real network round trip from a
@@ -25,9 +28,9 @@ appId: com.contentpassOnetrustExample.onetrustExample
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
-- tapOn: 'Einwilligen & weiter'
+- tapOn: '(Einwilligen & weiter|Agree & continue)'
 - extendedWaitUntil:
     visible:
       id: 'content-full-consent'
@@ -41,9 +44,9 @@ appId: com.contentpassOnetrustExample.onetrustExample
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
-- tapOn: 'Login mit Contentpass'
+- tapOn: 'Login (mit|with) Contentpass'
 - tapOn: 'Continue'
 - extendedWaitUntil:
     visible: 'Email'
@@ -77,7 +80,7 @@ appId: com.contentpassOnetrustExample.onetrustExample
     visible: 'Is authenticated: Yes'
     timeout: 90000
 - assertVisible: 'Consent layer: hidden'
-- assertNotVisible: 'Login mit Contentpass'
+- assertNotVisible: 'Login (mit|with) Contentpass'
 
 # With neither a subscription nor consent left, logging out has to bring the
 # layer back.
@@ -85,6 +88,6 @@ appId: com.contentpassOnetrustExample.onetrustExample
     id: 'content-logout-button'
 - assertVisible: 'Is authenticated: No'
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
 - assertVisible: 'Consent layer: shown'

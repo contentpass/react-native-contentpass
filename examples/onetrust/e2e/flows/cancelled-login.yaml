@@ -7,16 +7,16 @@ appId: com.contentpassOnetrustExample.onetrustExample
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
-- tapOn: 'Login mit Contentpass'
+- tapOn: 'Login (mit|with) Contentpass'
 - extendedWaitUntil:
     visible: 'Cancel'
     timeout: 90000
 - tapOn: 'Cancel'
 
 - extendedWaitUntil:
-    visible: 'Login mit Contentpass'
+    visible: 'Login (mit|with) Contentpass'
     timeout: 90000
 - assertVisible: 'Consent layer: shown'
 - assertVisible: 'Is authenticated: No'

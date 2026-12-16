@@ -13,7 +13,7 @@
     "clean": "del-cli packages/*/lib packages/*/android/build examples/*/android/build examples/*/android/app/build examples/*/ios/build",
     "build": "turbo run prepare",
     "changeset": "changeset",
-    "changeset:version": "changeset version",
+    "changeset:version": "changeset version && node scripts/sync-versions.js",
     "changeset:publish": "yarn build && changeset publish"
   },
   "keywords": [

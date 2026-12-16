@@ -1,5 +1,13 @@
 # @contentpass/react-native-contentpass
 
+## 0.11.0
+
+### Minor Changes
+
+- [#83](https://github.com/contentpass/react-native-contentpass/pull/83) [`cb4d973`](https://github.com/contentpass/react-native-contentpass/commit/cb4d97339783386d507167acdeb2d9bbb110a423) Thanks [@0x7f](https://github.com/0x7f)! - Fix `countImpression()` counting the first screen twice. The first call now counts only the paid impression, because the SDK start already counted that screen. Every later call starts a new impression and sends `sdk`/`reload` instead of `tcf-sampled`/`load`.
+
+- [#83](https://github.com/contentpass/react-native-contentpass/pull/83) [`c8ad499`](https://github.com/contentpass/react-native-contentpass/commit/c8ad499623b0a717449d96ac7733a34e0751cdc2) Thanks [@0x7f](https://github.com/0x7f)! - Fix a reject in the second layer sending no event. `CmpAdapter.showSecondLayer()` can now resolve with how the user left it. The OneTrust adapter maps its closing events, and the consent gate sends `wall`/`reject-all`. Adapters without a result keep working.
+
 ## 0.10.0
 
 ### Minor Changes

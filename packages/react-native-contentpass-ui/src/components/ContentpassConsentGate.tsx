@@ -31,6 +31,7 @@ import {
   shouldRecoverFromErrorOnAppState,
 } from './ContentpassConsentGateRecovery';
 import { SDK_VERSION } from './sdkVersion';
+import { VERSION } from '../version';
 
 type ContentpassConsentGateProps = {
   children: React.ReactNode;
@@ -62,6 +63,14 @@ export default function ContentpassConsentGate({
     layerReadyTimeoutMs,
   } = timeouts;
   const sdk = useContentpassSdk();
+  // Events of the gate and its layer carry the UI version next to the SDK one
+  const sendUiEvent = useCallback(
+    (eventCategory: string, eventAction: string, eventLabel?: string) =>
+      sdk.event(eventCategory, eventAction, eventLabel, undefined, {
+        uiVersion: VERSION,
+      }),
+    [sdk]
+  );
   const [cmpReady, setCmpReady] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [cpAuthState, setCpAuthState] = useState<ContentpassState | null>(null);
@@ -151,13 +160,16 @@ export default function ContentpassConsentGate({
       showSecondLayer: async (view: 'vendor' | 'purpose') => {
         setIsShowingSecondLayer(true);
         try {
-          await withTimeout(
+          const result = await withTimeout(
             cmpAdapter.showSecondLayer(view),
             'Timed out while showing the CMP second layer',
             secondLayerTimeoutMs
           );
+          if (result === 'reject-all') {
+            sendUiEvent('wall', 'reject-all');
+          }
           if (await cmpAdapter.hasFullConsent()) {
-            sdk.event('wall', 'accept', 'cmp');
+            sendUiEvent('wall', 'accept', 'cmp');
           }
         } catch (error) {
           failOpen('Failed to show second layer in CMP', error);
@@ -170,10 +182,17 @@ export default function ContentpassConsentGate({
         eventAction: string,
         eventLabel?: string
       ) => {
-        sdk.event(eventCategory, eventAction, eventLabel);
+        sendUiEvent(eventCategory, eventAction, eventLabel);
       },
     } as ContentpassLayerEvents;
-  }, [sdk, cmpAdapter, failOpen, authenticateTimeoutMs, secondLayerTimeoutMs]);
+  }, [
+    sdk,
+    sendUiEvent,
+    cmpAdapter,
+    failOpen,
+    authenticateTimeoutMs,
+    secondLayerTimeoutMs,
+  ]);
 
   // Wait for the CMP to be ready
   useEffect(() => {
@@ -357,13 +376,13 @@ export default function ContentpassConsentGate({
 
   // The layer is triggered to display whenever it becomes visible, matching
   // the point the web SDK fires `wall`/`show`: right before mounting the
-  // funnel UI, not once it has actually rendered (see `wall`/`rendered`,
-  // fired natively from ContentpassLayer on `FIRST_LAYER_READY`).
+  // funnel UI, not once it has actually rendered (the first layer sends
+  // `wall`/`rendered` itself).
   useEffect(() => {
     if (isVisible) {
-      sdk.event('wall', 'show');
+      sendUiEvent('wall', 'show');
     }
-  }, [isVisible, sdk]);
+  }, [isVisible, sendUiEvent]);
 
   if (failedOpen) {
     return <>{children}</>;

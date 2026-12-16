@@ -7,13 +7,23 @@ import type {
   ContentpassState,
 } from '@contentpass/react-native-contentpass';
 import ContentpassConsentGate from './ContentpassConsentGate';
+import type { ContentpassLayerEvents } from './ContentpassLayerEvents';
 import { SDK_VERSION } from './sdkVersion';
+import { VERSION } from '../version';
 
 let mockLayerFailure: ((error: unknown) => void) | null = null;
+let mockLayerEvents: ContentpassLayerEvents | null = null;
 
 jest.mock('./ContentpassLayer', () => ({
   __esModule: true,
-  default: ({ onFailure }: { onFailure: (error: unknown) => void }) => {
+  default: ({
+    eventHandler,
+    onFailure,
+  }: {
+    eventHandler: ContentpassLayerEvents;
+    onFailure: (error: unknown) => void;
+  }) => {
+    mockLayerEvents = eventHandler;
     mockLayerFailure = onFailure;
     return null;
   },
@@ -165,6 +175,94 @@ describe('ContentpassConsentGate failing open', () => {
     await screen.findByText('App content');
 
     expect(mockSdk.reportError).not.toHaveBeenCalled();
+
+    unmount();
+  });
+});
+
+describe('ContentpassConsentGate second layer', () => {
+  beforeEach(() => {
+    mockLayerEvents = null;
+    mockSdk.authState = {
+      state: 'UNAUTHENTICATED',
+      hasValidSubscription: false,
+    } as ContentpassState;
+    jest.spyOn(console, 'debug').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+  });
+
+  const sentEventActions = () =>
+    (mockSdk.event.mock.calls as unknown[][]).map(([, action]) => action);
+
+  async function closeSecondLayer(cmpAdapter: CmpAdapter) {
+    const { unmount } = renderGate(cmpAdapter, jest.fn());
+    await waitFor(() => expect(mockLayerEvents).not.toBeNull());
+    await act(() => mockLayerEvents!.showSecondLayer('purpose'));
+    unmount();
+  }
+
+  it('sends wall/reject-all when the user rejects all in the second layer', async () => {
+    const { cmpAdapter } = createCmpAdapter();
+    cmpAdapter.showSecondLayer = jest.fn(async () => 'reject-all' as const);
+
+    await closeSecondLayer(cmpAdapter);
+
+    expect(sentEventActions()).toContain('reject-all');
+  });
+
+  it.each(['accept-all', 'confirm-choices', 'dismissed', undefined] as const)(
+    'does not send wall/reject-all when the second layer closes with %s',
+    async (result) => {
+      const { cmpAdapter } = createCmpAdapter();
+      cmpAdapter.showSecondLayer = jest.fn(async () => result);
+
+      await closeSecondLayer(cmpAdapter);
+
+      expect(sentEventActions()).not.toContain('reject-all');
+    }
+  );
+});
+
+describe('ContentpassConsentGate events', () => {
+  beforeEach(() => {
+    mockLayerEvents = null;
+    mockSdk.authState = {
+      state: 'UNAUTHENTICATED',
+      hasValidSubscription: false,
+    } as ContentpassState;
+    jest.spyOn(console, 'debug').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+  });
+
+  it('sends its own events and the ones of the layer with the UI version', async () => {
+    const { cmpAdapter } = createCmpAdapter();
+    const { unmount } = renderGate(cmpAdapter, jest.fn());
+    await waitFor(() => expect(mockLayerEvents).not.toBeNull());
+
+    act(() => mockLayerEvents!.sendEvent('wall', 'rendered'));
+
+    expect(mockSdk.event).toHaveBeenCalledWith(
+      'wall',
+      'show',
+      undefined,
+      undefined,
+      { uiVersion: VERSION }
+    );
+    expect(mockSdk.event).toHaveBeenCalledWith(
+      'wall',
+      'rendered',
+      undefined,
+      undefined,
+      { uiVersion: VERSION }
+    );
 
     unmount();
   });

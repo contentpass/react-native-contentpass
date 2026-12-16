@@ -328,6 +328,34 @@ describe('OnetrustCmpAdapter', () => {
     expect(listener).toHaveBeenCalledWith(true);
   });
 
+  it.each([
+    [OTEventName.preferenceCenterRejectAll, 'reject-all'],
+    [OTEventName.preferenceCenterAcceptAll, 'accept-all'],
+    [OTEventName.preferenceCenterConfirmChoices, 'confirm-choices'],
+    [OTEventName.vendorConfirmChoices, 'confirm-choices'],
+    [OTEventName.hidePreferenceCenter, 'dismissed'],
+    [OTEventName.allSDKViewsDismissed, 'dismissed'],
+  ])(
+    'should resolve the second layer closed by %s with %s',
+    async (eventName, result) => {
+      // Closing the second layer schedules consent refreshes on timers
+      jest.useFakeTimers();
+      try {
+        const { sdk, eventHandlers } = createMockSdk();
+        const adapter = await createOnetrustCmpAdapter(sdk);
+
+        const secondLayer = adapter.showSecondLayer('purpose');
+        eventHandlers.get(eventName)?.();
+
+        await expect(secondLayer).resolves.toBe(result);
+        await jest.runAllTimersAsync();
+      } finally {
+        jest.clearAllTimers();
+        jest.useRealTimers();
+      }
+    }
+  );
+
   it('should refresh consent after the preference center closes', async () => {
     jest.useFakeTimers();
     try {

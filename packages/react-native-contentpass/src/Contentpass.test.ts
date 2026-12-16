@@ -11,6 +11,8 @@ import * as SentryIntegrationModule from './sentryIntegration';
 import * as SendStatsModule from './countImpressionUtils/sendStats';
 import * as SendPageViewEventModule from './countImpressionUtils/sendPageViewEvent';
 import * as LoggerModule from './logger';
+import { AppState, Dimensions } from 'react-native';
+import { VERSION } from './version';
 
 const config: ContentpassConfig = {
   propertyId: '5803179c-5b9f-40be-9a91-e67e8ea20593',
@@ -663,6 +665,60 @@ describe('Contentpass', () => {
     });
   });
 
+  describe('event', () => {
+    const sentPayload = () => sendStatsSpy.mock.calls[0][1];
+
+    it('should send the core version as cpv', async () => {
+      await contentpass.event('sdk', 'test');
+
+      expect(sentPayload().cpv).toBe(`rn${VERSION}`);
+    });
+
+    it('should add the UI version to cpv for events of the UI package', async () => {
+      await contentpass.event('wall', 'show', undefined, undefined, {
+        uiVersion: '0.11.0',
+      });
+
+      expect(sentPayload().cpv).toBe(`rn${VERSION}-ui0.11.0`);
+    });
+
+    it('should keep cpv within the 25 characters the analytics service stores', async () => {
+      await contentpass.event('wall', 'show', undefined, undefined, {
+        uiVersion: '10.10.10',
+      });
+
+      expect(sentPayload().cpv.length).toBeLessThanOrEqual(25);
+    });
+
+    it('should send the window size as vp', async () => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 390.4, height: 844, scale: 3, fontScale: 1 });
+
+      await contentpass.event('sdk', 'test');
+
+      expect(sentPayload().vp).toBe('390x844');
+    });
+
+    it.each([
+      ['active', true],
+      ['background', false],
+      ['inactive', undefined],
+    ])('should send cpdvs %s as %s', async (appState, visibilityState) => {
+      const mockedAppState = AppState as { currentState: unknown };
+      const originalAppState = mockedAppState.currentState;
+      mockedAppState.currentState = appState;
+
+      try {
+        await contentpass.event('sdk', 'test');
+      } finally {
+        mockedAppState.currentState = originalAppState;
+      }
+
+      expect(sentPayload().cpdvs).toBe(visibilityState);
+    });
+  });
+
   describe('countImpression', () => {
     it('should count paid impression if user has valid subscription and access token', async () => {
       await contentpass.authenticate();
@@ -674,7 +730,6 @@ describe('Contentpass', () => {
         impressionId: expect.any(String),
         accessToken: EXAMPLE_AUTH_RESULT.accessToken,
       });
-      expect(sendStatsSpy).toHaveBeenCalled();
     });
 
     it('should not count paid impression if user is authenticated, but does not have valid subscription', async () => {
@@ -686,7 +741,6 @@ describe('Contentpass', () => {
       await contentpass.countImpression();
 
       expect(sendPageViewEventSpy).not.toHaveBeenCalled();
-      expect(sendStatsSpy).toHaveBeenCalled();
     });
 
     it('should report error if counting paid impression fails', async () => {
@@ -700,26 +754,76 @@ describe('Contentpass', () => {
       expect(reportErrorSpy).toHaveBeenCalledWith(error, {
         msg: 'Failed to count paid impression',
       });
-      expect(sendStatsSpy).toHaveBeenCalled();
     });
 
-    it('should count sampled impression even if user does not have valid subscription', async () => {
+    it('should count the first call in the instance of the SDK start, without an sdk event', async () => {
+      await contentpass.authenticate();
+      const startInstanceId = contentpass.instanceId;
+
+      await contentpass.countImpression();
+
+      expect(sendStatsSpy).not.toHaveBeenCalled();
+      expect(contentpass.instanceId).toBe(startInstanceId);
+      expect(sendPageViewEventSpy).toHaveBeenCalledWith(
+        config.apiUrl,
+        expect.objectContaining({ impressionId: startInstanceId })
+      );
+    });
+
+    it('should send sdk/reload in a new instance for every further call', async () => {
+      await contentpass.authenticate();
+      await contentpass.countImpression();
+      const instanceIds = new Set([contentpass.instanceId]);
+
+      await contentpass.countImpression();
+      instanceIds.add(contentpass.instanceId);
+      await contentpass.countImpression();
+      instanceIds.add(contentpass.instanceId);
+
+      expect(instanceIds.size).toBe(3);
+      expect(sendStatsSpy).toHaveBeenCalledTimes(2);
+      for (const [index, [, payload]] of sendStatsSpy.mock.calls.entries()) {
+        expect(payload).toEqual(
+          expect.objectContaining({ ec: 'sdk', ea: 'reload' })
+        );
+        expect(sendPageViewEventSpy.mock.calls[index + 1][1]).toEqual(
+          expect.objectContaining({ impressionId: payload.cpabid })
+        );
+      }
+    });
+
+    it('should send sdk/reload even if user does not have valid subscription', async () => {
+      await contentpass.countImpression();
       await contentpass.countImpression();
 
       expect(sendPageViewEventSpy).not.toHaveBeenCalled();
-      expect(sendStatsSpy).toHaveBeenCalledWith(config.apiUrl, {
-        cpabid: expect.any(String),
-        cppid: '5803179c',
-        cpsr: config.samplingRate,
-        ea: 'load',
-        ec: 'tcf-sampled',
-      });
+      expect(sendStatsSpy).toHaveBeenCalledWith(
+        config.apiUrl,
+        expect.objectContaining({
+          cpabid: contentpass.instanceId,
+          cppid: '5803179c',
+          cpsr: config.samplingRate,
+          ea: 'reload',
+          ec: 'sdk',
+        })
+      );
     });
 
-    it('should report error if counting sampled impression fails', async () => {
+    it('should never send tcf-sampled', async () => {
+      await contentpass.countImpression();
+      await contentpass.countImpression();
+
+      expect(sendStatsSpy).not.toHaveBeenCalledWith(
+        config.apiUrl,
+        expect.objectContaining({ ec: 'tcf-sampled' })
+      );
+    });
+
+    it('should report error if sending sdk/reload fails', async () => {
       const error = new Error('Send stats error');
       sendStatsSpy.mockRejectedValue(error);
 
+      await contentpass.countImpression();
       await contentpass.countImpression();
 
       expect(reportErrorSpy).toHaveBeenCalledWith(error, {
@@ -727,10 +831,11 @@ describe('Contentpass', () => {
       });
     });
 
-    it('should not send sampled impression when generatedSample is higher than samplingRate', async () => {
+    it('should not send sdk/reload when generatedSample is higher than samplingRate', async () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.5);
       contentpass = new Contentpass({ ...config, samplingRate: 0.4 });
 
+      await contentpass.countImpression();
       await contentpass.countImpression();
       expect(sendStatsSpy).not.toHaveBeenCalled();
       expect(sendPageViewEventSpy).not.toHaveBeenCalled();

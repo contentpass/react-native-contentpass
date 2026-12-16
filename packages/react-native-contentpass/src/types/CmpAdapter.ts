@@ -1,3 +1,10 @@
+// How the user left the second layer of the CMP.
+export type SecondLayerResult =
+  | 'accept-all'
+  | 'reject-all'
+  | 'confirm-choices'
+  | 'dismissed';
+
 export type CmpAdapter = {
   acceptAll: () => Promise<void>;
   denyAll: () => Promise<void>;
@@ -15,6 +22,10 @@ export type CmpAdapter = {
     callback: (data?: any) => void
   ) => () => void;
   onEvent?: (callback: (eventName: string, data?: any) => void) => () => void;
-  showSecondLayer: (view: 'vendor' | 'purpose') => Promise<void>;
+  // Resolves when the second layer closes. An adapter that cannot tell how the
+  // user left it resolves without a result.
+  showSecondLayer: (
+    view: 'vendor' | 'purpose'
+  ) => Promise<SecondLayerResult | void>;
   waitForInit: () => Promise<void>;
 };

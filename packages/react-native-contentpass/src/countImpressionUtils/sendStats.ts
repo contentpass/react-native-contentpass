@@ -7,6 +7,9 @@ type StatsPayload = {
   cpabid: string;
   cppid: string;
   cpsr: number;
+  cpv: string;
+  vp?: string;
+  cpdvs?: boolean;
 };
 
 export default async function sendStats(apiUrl: string, payload: StatsPayload) {

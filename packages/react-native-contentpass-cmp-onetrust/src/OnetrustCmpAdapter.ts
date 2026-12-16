@@ -1,8 +1,22 @@
 import type OTPublishersNativeSDK from 'react-native-onetrust-cmp';
 import { OTConsentInteraction, OTEventName } from 'react-native-onetrust-cmp';
-import type { CmpAdapter } from '@contentpass/react-native-contentpass';
+import type {
+  CmpAdapter,
+  SecondLayerResult,
+} from '@contentpass/react-native-contentpass';
 import type { BannerData, PreferenceCenterData } from './types';
 import { getTcfPurposes } from './purposes';
+
+// The OneTrust events that close the second layer, and how the user left it
+const SECOND_LAYER_RESULTS = new Map<OTEventName, SecondLayerResult>([
+  [OTEventName.preferenceCenterAcceptAll, 'accept-all'],
+  [OTEventName.preferenceCenterRejectAll, 'reject-all'],
+  [OTEventName.preferenceCenterConfirmChoices, 'confirm-choices'],
+  [OTEventName.vendorConfirmChoices, 'confirm-choices'],
+  [OTEventName.hidePreferenceCenter, 'dismissed'],
+  [OTEventName.hideVendorList, 'dismissed'],
+  [OTEventName.allSDKViewsDismissed, 'dismissed'],
+]);
 
 const CONSENT_CHANGE_EVENTS = new Set<OTEventName>([
   OTEventName.preferenceCenterAcceptAll,
@@ -225,40 +239,34 @@ export default class OnetrustCmpAdapter implements CmpAdapter {
     return Promise.resolve(this.tcfPurposes);
   }
 
-  showSecondLayer(view: 'vendor' | 'purpose'): Promise<void> {
+  showSecondLayer(view: 'vendor' | 'purpose'): Promise<SecondLayerResult> {
     console.debug('[OnetrustCmpAdapter::showSecondLayer] opening', { view });
-    return new Promise<void>((resolve) => {
+    return new Promise<SecondLayerResult>((resolve) => {
       const remove = this.onEvent((eventName: OTEventName, _?: any) => {
-        switch (eventName) {
-          case OTEventName.hidePreferenceCenter:
-          case OTEventName.preferenceCenterAcceptAll:
-          case OTEventName.preferenceCenterRejectAll:
-          case OTEventName.preferenceCenterConfirmChoices:
-          case OTEventName.hideVendorList:
-          case OTEventName.vendorConfirmChoices:
-          case OTEventName.allSDKViewsDismissed:
-            console.debug('[OnetrustCmpAdapter::showSecondLayer] closed', {
-              view,
-              eventName,
-            });
-            remove();
-            const revision = this.beginConsentStatusOperation(
-              `showSecondLayer: closed:${eventName}`
-            );
-            this.logConsentSnapshot(`showSecondLayer: closed:${eventName}`);
-            this.scheduleConsentStatusRefreshes(
-              revision,
-              `showSecondLayer: closed:${eventName}`
-            );
-            this.emitConsentStatusForRevision(
-              revision,
-              `showSecondLayer: closed:${eventName}`
-            );
-            resolve();
-            break;
-          default:
-            break;
+        const result = SECOND_LAYER_RESULTS.get(eventName);
+        if (!result) {
+          return;
         }
+
+        console.debug('[OnetrustCmpAdapter::showSecondLayer] closed', {
+          view,
+          eventName,
+          result,
+        });
+        remove();
+        const revision = this.beginConsentStatusOperation(
+          `showSecondLayer: closed:${eventName}`
+        );
+        this.logConsentSnapshot(`showSecondLayer: closed:${eventName}`);
+        this.scheduleConsentStatusRefreshes(
+          revision,
+          `showSecondLayer: closed:${eventName}`
+        );
+        this.emitConsentStatusForRevision(
+          revision,
+          `showSecondLayer: closed:${eventName}`
+        );
+        resolve(result);
       });
 
       this.sdk.showPreferenceCenterUI();

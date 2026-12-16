@@ -74,11 +74,10 @@ describe('ContentpassLayer', () => {
 });
 
 describe('deriveBridgeAnalyticsEvent', () => {
-  it('maps FIRST_LAYER_READY to wall/rendered', () => {
-    expect(deriveBridgeAnalyticsEvent('FIRST_LAYER_READY', undefined)).toEqual({
-      eventCategory: 'wall',
-      eventAction: 'rendered',
-    });
+  it('does not emit an event for FIRST_LAYER_READY, because the first layer sends wall/rendered itself', () => {
+    expect(
+      deriveBridgeAnalyticsEvent('FIRST_LAYER_READY', undefined)
+    ).toBeNull();
   });
 
   it('maps ACCEPT_ALL to wall/accept', () => {

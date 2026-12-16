@@ -27,11 +27,21 @@ import {
 } from './sentryIntegration';
 import sendStats from './countImpressionUtils/sendStats';
 import sendPageViewEvent from './countImpressionUtils/sendPageViewEvent';
+import {
+  formatSdkVersion,
+  getViewportSize,
+  getVisibilityState,
+} from './countImpressionUtils/appEventFields';
 import logger, { enableLogger } from './logger';
 
 const DEFAULT_SAMPLING_RATE = 0.05;
 
 export type ContentpassObserver = (state: ContentpassState) => void;
+
+export type EventOptions = {
+  // Set by the Contentpass UI package, so its events carry its version too
+  uiVersion?: string;
+};
 
 interface ContentpassInterface {
   authenticate: (route?: 'login' | 'signup') => Promise<void>;
@@ -41,7 +51,8 @@ interface ContentpassInterface {
     eventCategory: string,
     eventAction: string,
     eventLabel?: string,
-    samplingRate?: number
+    samplingRate?: number,
+    options?: EventOptions
   ) => Promise<void>;
   logout: () => Promise<void>;
   registerObserver: (observer: ContentpassObserver) => void;
@@ -55,6 +66,7 @@ export default class Contentpass implements ContentpassInterface {
   private readonly config: ContentpassConfig;
   private readonly samplingRate: number;
   private _instanceId: string;
+  private impressionCount = 0;
 
   get instanceId(): string {
     return this._instanceId;
@@ -138,7 +150,8 @@ export default class Contentpass implements ContentpassInterface {
     eventCategory: string,
     eventAction: string,
     eventLabel?: string,
-    samplingRate?: number
+    samplingRate?: number,
+    options?: EventOptions
   ) => {
     const generatedSample = Math.random();
     const activeSamplingRate = samplingRate ?? this.samplingRate;
@@ -162,6 +175,9 @@ export default class Contentpass implements ContentpassInterface {
       cpabid: this._instanceId,
       cppid: publicId,
       cpsr: activeSamplingRate,
+      cpv: formatSdkVersion(options?.uiVersion),
+      vp: getViewportSize(),
+      cpdvs: getVisibilityState(),
     };
 
     try {
@@ -217,13 +233,21 @@ export default class Contentpass implements ContentpassInterface {
     await this.initialiseAuthState();
   };
 
+  // Works like `cp('impression')` of the web SDK in SPA mode: the `sdk`/`load`
+  // of the SDK start already counts the first content view, so the first call
+  // counts only the paid impression. Every later call is a further content
+  // view, with a new instance and an `sdk`/`reload` event.
   public countImpression = async () => {
-    // Generate a new impression id to be used per impression
-    // This mimics the behaviour of the web SDK when in SPA mode
-    this._instanceId = uuid.v4();
+    this.impressionCount += 1;
+    const isFurtherContentView = this.impressionCount > 1;
+
+    if (isFurtherContentView) {
+      this._instanceId = uuid.v4();
+    }
+
     await Promise.all([
       this.countPaidImpressionWhenUserHasValidSub(),
-      this.countSampledImpression(),
+      isFurtherContentView ? this.event('sdk', 'reload') : undefined,
     ]);
   };
 
@@ -243,10 +267,6 @@ export default class Contentpass implements ContentpassInterface {
     } catch (err: any) {
       reportError(err, { msg: 'Failed to count paid impression' });
     }
-  };
-
-  private countSampledImpression = async () => {
-    this.event('tcf-sampled', 'load');
   };
 
   private initialiseAuthState = async () => {
